@@ -1,0 +1,16 @@
+{
+    "name": "add-function-tests",
+    "version": "1.0.0",
+    "description": "Simple add function with Jest tests",
+    "scripts": {
+        "test": "jest",
+        "test:posts": "jest findallpost.test.js",
+        "test:mock": "jest findallpost.mock.test.js"
+    },
+    "dependencies": {
+        "axios": "^1.13.2"
+    },
+    "devDependencies": {
+        "jest": "^29.7.0"
+    }
+}

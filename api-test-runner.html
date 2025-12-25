@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Tests - findAllPosts</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1000px;
+            margin: 30px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .controls {
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .test-results {
+            background: white;
+        }
+
+        .test {
+            padding: 15px;
+            margin: 12px 0;
+            border-left: 4px solid #ddd;
+            background: #fafafa;
+            border-radius: 4px;
+            transition: all 0.3s;
+        }
+
+        .test:hover {
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .test.pass {
+            border-left-color: #4caf50;
+            background: #f1f8f4;
+        }
+
+        .test.fail {
+            border-left-color: #f44336;
+            background: #fef1f0;
+        }
+
+        .test.running {
+            border-left-color: #ff9800;
+            background: #fff8f0;
+        }
+
+        .test-name {
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 15px;
+        }
+
+        .test.pass .test-name::before {
+            content: '✓ ';
+            color: #4caf50;
+            font-weight: bold;
+        }
+
+        .test.fail .test-name::before {
+            content: '✗ ';
+            color: #f44336;
+            font-weight: bold;
+        }
+
+        .test.running .test-name::before {
+            content: '⟳ ';
+            color: #ff9800;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .error {
+            color: #f44336;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            margin-top: 8px;
+            padding: 8px;
+            background: #fff;
+            border-radius: 4px;
+        }
+
+        .test-details {
+            color: #666;
+            font-size: 13px;
+            margin-top: 8px;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+        }
+
+        .summary {
+            margin-top: 25px;
+            padding: 20px;
+            background: #e3f2fd;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .summary.all-pass {
+            background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%);
+            color: #2e7d32;
+        }
+
+        .summary.has-fail {
+            background: linear-gradient(135deg, #ffebee 0%, #ffcdd2 100%);
+            color: #c62828;
+        }
+
+        .summary.running {
+            background: linear-gradient(135deg, #fff8e1 0%, #ffecb3 100%);
+            color: #f57f17;
+        }
+
+        .progress {
+            margin-top: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🧪 API Test Suite - findAllPosts()</h1>
+        <p class="subtitle">Testing JSONPlaceholder API - Real API Calls</p>
+
+        <div class="controls">
+            <button id="runBtn" onclick="runTests()">Run All Tests</button>
+            <button onclick="clearResults()">Clear Results</button>
+            <span id="status"></span>
+        </div>
+
+        <div class="test-results" id="results"></div>
+    </div>
+
+    <script src="findallpost-browser.js"></script>
+    <script>
+        // Test framework
+        class TestRunner {
+            constructor() {
+                this.tests = [];
+                this.passed = 0;
+                this.failed = 0;
+                this.running = false;
+            }
+
+            test(name, fn) {
+                this.tests.push({ name, fn });
+            }
+
+            expect(actual) {
+                return {
+                    toBe: (expected) => {
+                        if (actual !== expected) {
+                            throw new Error(`Expected ${expected} but got ${actual}`);
+                        }
+                    },
+                    toBeCloseTo: (expected, precision = 2) => {
+                        const diff = Math.abs(actual - expected);
+                        const tolerance = Math.pow(10, -precision) / 2;
+                        if (diff > tolerance) {
+                            throw new Error(`Expected ${expected} (±${tolerance}) but got ${actual}`);
+                        }
+                    },
+                    toBeGreaterThan: (expected) => {
+                        if (actual <= expected) {
+                            throw new Error(`Expected ${actual} to be greater than ${expected}`);
+                        }
+                    },
+                    toContain: (expected) => {
+                        if (!actual.includes(expected)) {
+                            throw new Error(`Expected "${actual}" to contain "${expected}"`);
+                        }
+                    },
+                    toHaveProperty: (prop) => {
+                        if (!(prop in actual)) {
+                            throw new Error(`Expected object to have property "${prop}"`);
+                        }
+                    }
+                };
+            }
+
+            async run() {
+                this.running = true;
+                this.passed = 0;
+                this.failed = 0;
+                const resultsDiv = document.getElementById('results');
+                const statusDiv = document.getElementById('status');
+                const runBtn = document.getElementById('runBtn');
+
+                resultsDiv.innerHTML = '';
+                runBtn.disabled = true;
+                statusDiv.innerHTML = '<span class="loading"></span>';
+
+                let testIndex = 0;
+                for (const test of this.tests) {
+                    testIndex++;
+                    const testDiv = document.createElement('div');
+                    testDiv.className = 'test running';
+                    testDiv.id = `test-${testIndex}`;
+
+                    const nameDiv = document.createElement('div');
+                    nameDiv.className = 'test-name';
+                    nameDiv.textContent = test.name;
+                    testDiv.appendChild(nameDiv);
+
+                    resultsDiv.appendChild(testDiv);
+
+                    // Update progress
+                    this.updateProgress(testIndex, this.tests.length);
+
+                    try {
+                        const startTime = Date.now();
+                        await test.fn();
+                        const duration = Date.now() - startTime;
+
+                        testDiv.classList.remove('running');
+                        testDiv.classList.add('pass');
+
+                        const detailsDiv = document.createElement('div');
+                        detailsDiv.className = 'test-details';
+                        detailsDiv.textContent = `✓ Passed in ${duration}ms`;
+                        testDiv.appendChild(detailsDiv);
+
+                        this.passed++;
+                    } catch (error) {
+                        testDiv.classList.remove('running');
+                        testDiv.classList.add('fail');
+
+                        const errorDiv = document.createElement('div');
+                        errorDiv.className = 'error';
+                        errorDiv.textContent = error.message;
+                        testDiv.appendChild(errorDiv);
+
+                        this.failed++;
+                    }
+
+                    // Small delay to show progress
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                }
+
+                this.running = false;
+                runBtn.disabled = false;
+                statusDiv.innerHTML = '';
+                this.showSummary();
+            }
+
+            updateProgress(current, total) {
+                const summaryDiv = document.getElementById('summary');
+                if (summaryDiv) {
+                    summaryDiv.remove();
+                }
+
+                const newSummary = document.createElement('div');
+                newSummary.id = 'summary';
+                newSummary.className = 'summary running';
+                newSummary.innerHTML = `
+                    Running tests...
+                    <div class="progress">Progress: ${current}/${total} tests completed</div>
+                `;
+                document.getElementById('results').appendChild(newSummary);
+            }
+
+            showSummary() {
+                const summaryDiv = document.getElementById('summary');
+                if (summaryDiv) {
+                    summaryDiv.remove();
+                }
+
+                const newSummary = document.createElement('div');
+                newSummary.className = 'summary';
+
+                if (this.failed === 0) {
+                    newSummary.classList.add('all-pass');
+                    newSummary.innerHTML = `
+                        ✓ All tests passed! 🎉
+                        <div class="progress">${this.passed} of ${this.tests.length} tests passed</div>
+                    `;
+                } else {
+                    newSummary.classList.add('has-fail');
+                    newSummary.innerHTML = `
+                        Tests completed
+                        <div class="progress">
+                            ✓ ${this.passed} passed | ✗ ${this.failed} failed | Total: ${this.tests.length}
+                        </div>
+                    `;
+                }
+
+                document.getElementById('results').appendChild(newSummary);
+            }
+        }
+
+        // Create test runner
+        const runner = new TestRunner();
+
+        // Define all tests
+        runner.test('1. Should fetch posts for userId 1', async () => {
+            const posts = await findAllPosts(1);
+            runner.expect(Array.isArray(posts)).toBe(true);
+            runner.expect(posts.length).toBeGreaterThan(0);
+            posts.forEach(post => {
+                runner.expect(post.userId).toBe(1);
+            });
+        });
+
+        runner.test('2. Should return posts with correct structure', async () => {
+            const posts = await findAllPosts(1);
+            const firstPost = posts[0];
+
+            runner.expect(firstPost).toHaveProperty('userId');
+            runner.expect(firstPost).toHaveProperty('id');
+            runner.expect(firstPost).toHaveProperty('title');
+            runner.expect(firstPost).toHaveProperty('body');
+
+            runner.expect(typeof firstPost.userId).toBe('number');
+            runner.expect(typeof firstPost.id).toBe('number');
+            runner.expect(typeof firstPost.title).toBe('string');
+            runner.expect(typeof firstPost.body).toBe('string');
+        });
+
+        runner.test('3. Should return expected post content for userId 1', async () => {
+            const posts = await findAllPosts(1);
+            const post1 = posts.find(post => post.id === 1);
+
+            runner.expect(post1.userId).toBe(1);
+            runner.expect(post1.title).toBe('sunt aut facere repellat provident occaecati excepturi optio reprehenderit');
+            runner.expect(post1.body).toContain('quia et suscipit');
+        });
+
+        runner.test('4. Should fetch posts for userId 2', async () => {
+            const posts = await findAllPosts(2);
+
+            runner.expect(Array.isArray(posts)).toBe(true);
+            runner.expect(posts.length).toBeGreaterThan(0);
+
+            posts.forEach(post => {
+                runner.expect(post.userId).toBe(2);
+            });
+        });
+
+        runner.test('5. Should fetch all posts without user filter', async () => {
+            const posts = await findAllPostsNoFilter();
+
+            runner.expect(Array.isArray(posts)).toBe(true);
+            runner.expect(posts.length).toBeGreaterThan(0);
+
+            const uniqueUserIds = [...new Set(posts.map(post => post.userId))];
+            runner.expect(uniqueUserIds.length).toBeGreaterThan(1);
+        });
+
+        runner.test('6. Should return posts with sequential IDs for userId 1', async () => {
+            const posts = await findAllPosts(1);
+            const ids = posts.map(post => post.id);
+
+            for (let i = 1; i < ids.length; i++) {
+                runner.expect(ids[i]).toBeGreaterThan(ids[i - 1]);
+            }
+        });
+
+        runner.test('7. Should return posts with non-empty title and body', async () => {
+            const posts = await findAllPosts(1);
+
+            posts.forEach(post => {
+                runner.expect(post.title.length).toBeGreaterThan(0);
+                runner.expect(post.body.length).toBeGreaterThan(0);
+            });
+        });
+
+        runner.test('8. Should return empty array for non-existent userId', async () => {
+            const posts = await findAllPosts(99999);
+
+            runner.expect(Array.isArray(posts)).toBe(true);
+            runner.expect(posts.length).toBe(0);
+        });
+
+        runner.test('9. Should return exactly 10 posts for userId 1', async () => {
+            const posts = await findAllPosts(1);
+            runner.expect(posts.length).toBe(10);
+        });
+
+        runner.test('10. Should fetch posts within reasonable time', async () => {
+            const startTime = Date.now();
+            await findAllPosts(1);
+            const endTime = Date.now();
+
+            const responseTime = endTime - startTime;
+            runner.expect(responseTime < 5000).toBe(true);
+        });
+
+        // Functions for UI
+        async function runTests() {
+            await runner.run();
+        }
+
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+            runner.passed = 0;
+            runner.failed = 0;
+        }
+    </script>
+</body>
+
+</html>
